@@ -19,3 +19,12 @@ export const MEMBER_COLORS = [
     { id: 'rose', label: 'Rose' },
     { id: 'sky', label: 'Sky' },
 ];
+
+export const MEMBER_COLOR_CLASSES = {
+    sage: 'bg-member-sage text-member-sage-ink',
+    clay: 'bg-member-clay text-member-clay-ink',
+    sand: 'bg-member-sand text-member-sand-ink',
+    slate: 'bg-member-slate text-member-slate-ink',
+    rose: 'bg-member-rose text-member-rose-ink',
+    sky: 'bg-member-sky text-member-sky-ink',
+};

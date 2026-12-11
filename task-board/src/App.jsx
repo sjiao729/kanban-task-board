@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Board from './components/Board';
+import BoardSkeleton from './components/BoardSkeleton';
+import EmptyBoardMessage from './components/EmptyBoardMessage';
 import FilterBar from './components/FilterBar';
+import LoadError from './components/LoadError';
 import NewTaskForm from './components/NewTaskForm';
 import TeamPanel from './components/TeamPanel';
+import Toast from './components/Toast';
 import { ensureGuestSession } from './guestSession';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
 import {
@@ -24,7 +28,10 @@ function App()
     const [tasksReady, setTasksReady] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
-    const [error, setError] = useState(null);
+    const [membersRetryKey, setMembersRetryKey] = useState(0);
+    const [loadError, setLoadError] = useState(null);
+    const [toast, setToast] = useState(null);
+    const hasLoadedTasksRef = useRef(false);
 
     const debouncedSearch = useDebouncedValue(filters.search, 300);
     const hasActiveFilters =
@@ -32,6 +39,16 @@ function App()
         filters.priority !== '' ||
         filters.assignee !== '';
     const loading = !membersReady || !tasksReady;
+
+    const notifyError = useCallback((message) =>
+    {
+        setToast({ id: Date.now(), message });
+    }, []);
+
+    const dismissToast = useCallback(() =>
+    {
+        setToast(null);
+    }, []);
 
     useEffect(() =>
     {
@@ -52,7 +69,7 @@ function App()
             {
                 if (!cancelled)
                 {
-                    setError(err.message);
+                    setLoadError(err.message);
                 }
             }
             finally
@@ -69,7 +86,7 @@ function App()
         {
             cancelled = true;
         };
-    }, []);
+    }, [membersRetryKey]);
 
     useEffect(() =>
     {
@@ -89,13 +106,21 @@ function App()
                 if (!cancelled)
                 {
                     setTasks(data);
+                    hasLoadedTasksRef.current = true;
                 }
             }
             catch (err)
             {
                 if (!cancelled)
                 {
-                    setError(err.message);
+                    if (hasLoadedTasksRef.current)
+                    {
+                        notifyError(`Could not update the board: ${err.message}`);
+                    }
+                    else
+                    {
+                        setLoadError(err.message);
+                    }
                 }
             }
             finally
@@ -113,7 +138,13 @@ function App()
         {
             cancelled = true;
         };
-    }, [debouncedSearch, filters.priority, filters.assignee, refreshKey]);
+    }, [
+        debouncedSearch,
+        filters.priority,
+        filters.assignee,
+        refreshKey,
+        notifyError,
+    ]);
 
     const updateFilters = (changes) =>
     {
@@ -130,9 +161,17 @@ function App()
         setRefreshKey((key) => key + 1);
     };
 
+    const retryLoad = () =>
+    {
+        setLoadError(null);
+        setMembersReady(false);
+        setTasksReady(false);
+        setMembersRetryKey((key) => key + 1);
+        setRefreshKey((key) => key + 1);
+    };
+
     const addTask = async (fields) =>
     {
-        setError(null);
         try
         {
             const created = await createTask(fields);
@@ -148,7 +187,7 @@ function App()
         }
         catch (err)
         {
-            setError(`Could not add task: ${err.message}`);
+            notifyError(`Could not add task: ${err.message}`);
             return false;
         }
     };
@@ -162,7 +201,6 @@ function App()
         }
 
         const previousStatus = task.status;
-        setError(null);
 
         setTasks((prev) =>
             prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
@@ -179,7 +217,7 @@ function App()
                     t.id === taskId ? { ...t, status: previousStatus } : t
                 )
             );
-            setError(`Could not move task: ${err.message}`);
+            notifyError(`Could not move task: ${err.message}`);
         }
     };
 
@@ -192,7 +230,6 @@ function App()
         }
 
         const previousIds = task.assignee_ids;
-        setError(null);
 
         setTasks((prev) =>
             prev.map((t) =>
@@ -215,13 +252,12 @@ function App()
                     t.id === taskId ? { ...t, assignee_ids: previousIds } : t
                 )
             );
-            setError(`Could not update assignees: ${err.message}`);
+            notifyError(`Could not update assignees: ${err.message}`);
         }
     };
 
     const addMember = async (fields) =>
     {
-        setError(null);
         try
         {
             const created = await createMember(fields);
@@ -230,14 +266,13 @@ function App()
         }
         catch (err)
         {
-            setError(`Could not add team member: ${err.message}`);
+            notifyError(`Could not add team member: ${err.message}`);
             return false;
         }
     };
 
     const removeMember = async (memberId) =>
     {
-        setError(null);
         try
         {
             await deleteMember(memberId);
@@ -255,43 +290,84 @@ function App()
         }
         catch (err)
         {
-            setError(`Could not remove team member: ${err.message}`);
+            notifyError(`Could not remove team member: ${err.message}`);
         }
     };
 
+    let boardArea;
+    if (loadError)
+    {
+        boardArea = <LoadError message={loadError} onRetry={retryLoad} />;
+    }
+    else if (loading)
+    {
+        boardArea = <BoardSkeleton />;
+    }
+    else
+    {
+        boardArea = (
+            <>
+                {hasActiveFilters && !refreshing && tasks.length === 0 && (
+                    <p className="mb-4 rounded-lg border border-dashed border-line bg-surface/60 px-4 py-3 text-sm text-ink-muted">
+                        No tasks match your filters.
+                    </p>
+                )}
+                <Board
+                    tasks={tasks}
+                    members={members}
+                    onMoveTask={moveTask}
+                    onChangeAssignees={changeAssignees}
+                />
+                {!hasActiveFilters && tasks.length === 0 && (
+                    <EmptyBoardMessage />
+                )}
+            </>
+        );
+    }
+
     return (
-        <div>
-            <h1>Task Board</h1>
-            {error && <p role="alert">Error: {error}</p>}
-            <TeamPanel
-                members={members}
-                onAddMember={addMember}
-                onRemoveMember={removeMember}
-            />
-            <NewTaskForm members={members} onAddTask={addTask} />
-            <FilterBar
-                filters={filters}
-                members={members}
-                hasActiveFilters={hasActiveFilters}
-                refreshing={refreshing}
-                matchCount={tasks.length}
-                onChange={updateFilters}
-                onClear={clearFilters}
-            />
-            {loading ? (
-                <p>Loading your board...</p>
-            ) : (
-                <>
-                    {hasActiveFilters && !refreshing && tasks.length === 0 && (
-                        <p>No tasks match your filters.</p>
-                    )}
-                    <Board
-                        tasks={tasks}
+        <div className="flex min-h-dvh flex-col md:h-dvh">
+            <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-accent px-6 py-3 text-surface">
+                <h1 className="text-lg font-semibold tracking-tight">
+                    Task Board
+                </h1>
+                <FilterBar
+                    filters={filters}
+                    members={members}
+                    hasActiveFilters={hasActiveFilters}
+                    refreshing={refreshing}
+                    matchCount={tasks.length}
+                    onChange={updateFilters}
+                    onClear={clearFilters}
+                />
+            </header>
+
+            <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
+                <aside className="shrink-0 space-y-8 border-line bg-surface p-5 max-md:border-b md:w-80 md:overflow-y-auto md:border-r">
+                    <TeamPanel
                         members={members}
-                        onMoveTask={moveTask}
-                        onChangeAssignees={changeAssignees}
+                        onAddMember={addMember}
+                        onRemoveMember={removeMember}
                     />
-                </>
+                    <section>
+                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                            New task
+                        </h2>
+                        <NewTaskForm members={members} onAddTask={addTask} />
+                    </section>
+                </aside>
+
+                <main className="relative min-w-0 flex-1 p-6 md:overflow-auto">
+                    {boardArea}
+                </main>
+            </div>
+
+            {toast && (
+                <Toast
+                    key={toast.id}
+                    message={toast.message}
+                    onDismiss={dismissToast}
+                />
             )}
         </div>
     );

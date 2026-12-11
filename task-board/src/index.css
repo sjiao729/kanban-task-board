@@ -1,11 +1,98 @@
-.board
+@import "tailwindcss";
+
+@theme
 {
-  display: flex;
-  gap: 16px;
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+    --color-page: #f0e8db;
+    --color-column: #e5dac8;
+    --color-surface: #ffffff;
+    --color-line: #d6cbb6;
+    --color-ink: #2b332d;
+    --color-ink-muted: #55604f;
+    --color-accent: #46624d;
+    --color-accent-hover: #3b5441;
+    --color-accent-tint: #d1e0d5;
+    --color-danger: #94452e;
+    --color-danger-tint: #eed7cd;
+    --color-accent-tint-hover: #c2d6c7;
+
+    --shadow-card: 0 1px 2px rgb(43 51 45 / 0.08), 0 1px 1px rgb(43 51 45 / 0.04);
+    --shadow-lift: 0 12px 28px -8px rgb(43 51 45 / 0.28), 0 4px 8px -4px rgb(43 51 45 / 0.12);
+
+    --color-priority-high: #b8664a;
+    --color-priority-normal: #7e9c86;
+    --color-priority-low: #bdb29c;
+
+    --color-member-sage: #c9d9cc;
+    --color-member-sage-ink: #2f4636;
+    --color-member-clay: #e3c9bb;
+    --color-member-clay-ink: #5a3322;
+    --color-member-sand: #e6d8b8;
+    --color-member-sand-ink: #4f4023;
+    --color-member-slate: #c7d0d8;
+    --color-member-slate-ink: #2e3b48;
+    --color-member-rose: #e6c8c9;
+    --color-member-rose-ink: #5a2f33;
+    --color-member-sky: #c6d9e4;
+    --color-member-sky-ink: #26425a;
+
+    --animate-toast-in: toast-in 0.2s ease-out;
+
+    @keyframes toast-in
+    {
+        from
+        {
+            opacity: 0;
+            transform: translateY(0.5rem);
+        }
+        to
+        {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
 }
 
-.column
+@layer base
 {
-  flex: 1;
-  min-height: 200px;
+    body
+    {
+        @apply bg-page font-sans text-ink antialiased;
+    }
+
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea
+    {
+        @apply rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+    }
+
+    input[type='checkbox']
+    {
+        @apply accent-accent;
+    }
+
+    button
+    {
+        @apply cursor-pointer rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink hover:bg-column;
+    }
+
+    button:disabled
+    {
+        @apply cursor-not-allowed opacity-60;
+    }
+}
+
+@layer components
+{
+    .btn-primary
+    {
+        @apply border-accent/25 bg-accent-tint font-medium text-accent-hover hover:bg-accent-tint-hover;
+    }
+
+    .field-label
+    {
+        @apply mb-1 block text-xs font-medium text-ink-muted;
+    }
 }
