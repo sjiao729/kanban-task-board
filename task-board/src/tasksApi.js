@@ -55,3 +55,8 @@ export function setTaskAssignees(id, memberIds)
         body: JSON.stringify({ member_ids: memberIds }),
     });
 }
+
+export function deleteTask(id)
+{
+    return request(`/api/tasks/${id}`, { method: 'DELETE' });
+}

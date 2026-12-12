@@ -22,7 +22,7 @@ function formatDueDate(isoDate)
     return date.toLocaleDateString('en-US', options);
 }
 
-function TaskCard({ task, members, onChangeAssignees, isOverlay = false })
+function TaskCard({ task, members, onChangeAssignees, onDelete, isOverlay = false })
 {
     const assignees = members.filter((m) => task.assignee_ids.includes(m.id));
     const visibleAssignees = assignees.slice(0, MAX_AVATARS);
@@ -39,13 +39,44 @@ function TaskCard({ task, members, onChangeAssignees, isOverlay = false })
         onChangeAssignees(task.id, next);
     };
 
+    const handleDelete = () =>
+    {
+        const confirmed = window.confirm(
+            `Delete "${task.title}"? This cannot be undone.`
+        );
+        if (confirmed)
+        {
+            onDelete(task.id);
+        }
+    };
+
     const liftClasses = isOverlay ? 'rotate-1 shadow-lift' : 'shadow-card';
 
     return (
         <article
-            className={`rounded-lg border border-l-4 border-line bg-surface p-3 ${priority.edge} ${liftClasses}`}
+            className={`group relative rounded-lg border border-l-4 border-line bg-surface p-3 ${priority.edge} ${liftClasses}`}
         >
-            <h3 className="text-sm font-medium leading-snug text-ink">
+            {!isOverlay && onDelete && (
+                <button
+                    type="button"
+                    aria-label={`Delete task ${task.title}`}
+                    onClick={handleDelete}
+                    className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center border-transparent bg-transparent p-0 text-ink-muted opacity-0 transition-opacity hover:bg-column hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"
+                >
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                    >
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
+                </button>
+            )}
+            <h3 className="pr-6 text-sm font-medium leading-snug text-ink">
                 {task.title}
             </h3>
             {task.description && (

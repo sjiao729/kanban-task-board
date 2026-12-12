@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import TaskCard from './TaskCard';
 
-function DraggableTaskCard({ task, members, onChangeAssignees })
+function DraggableTaskCard({ task, members, onChangeAssignees, onDelete })
 {
     const {
         attributes,
@@ -34,6 +34,7 @@ function DraggableTaskCard({ task, members, onChangeAssignees })
                 task={task}
                 members={members}
                 onChangeAssignees={onChangeAssignees}
+                onDelete={onDelete}
             />
         </div>
     );

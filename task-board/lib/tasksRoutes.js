@@ -1,5 +1,5 @@
 import { getUserClient } from './supabase.js';
-import { HttpError, json, readJson } from './http.js';
+import { HttpError, json, noContent, readJson } from './http.js';
 import { isUuid } from './validation.js';
 
 const STATUSES = ['todo', 'in_progress', 'in_review', 'done'];
@@ -339,4 +339,24 @@ export async function setTaskAssignees(request, taskId)
     }
 
     return json({ assignee_ids: requested });
+}
+
+export async function deleteTask(request, id)
+{
+    const supabase = getUserClient(request);
+    if (!isUuid(id))
+    {
+        throw new HttpError(400, 'Invalid task id');
+    }
+    const { error } = await supabase
+        .from('tasks')
+        .delete()
+        .eq('id', id)
+        .select()
+        .single();
+    if (error)
+    {
+        throw error;
+    }
+    return noContent();
 }

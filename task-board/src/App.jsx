@@ -14,10 +14,16 @@ import {
     createTask,
     updateTaskStatus,
     setTaskAssignees,
+    deleteTask,
 } from './tasksApi';
 import { fetchMembers, createMember, deleteMember } from './membersApi';
 
 const EMPTY_FILTERS = { search: '', priority: '', assignee: '' };
+
+function buildFilterKey(search, priority, assignee)
+{
+    return JSON.stringify([search.trim(), priority, assignee]);
+}
 
 function App()
 {
@@ -32,6 +38,7 @@ function App()
     const [loadError, setLoadError] = useState(null);
     const [toast, setToast] = useState(null);
     const hasLoadedTasksRef = useRef(false);
+    const [tasksFilterKey, setTasksFilterKey] = useState(null);
 
     const debouncedSearch = useDebouncedValue(filters.search, 300);
     const hasActiveFilters =
@@ -39,6 +46,14 @@ function App()
         filters.priority !== '' ||
         filters.assignee !== '';
     const loading = !membersReady || !tasksReady;
+
+    const currentFilterKey = buildFilterKey(
+        filters.search,
+        filters.priority,
+        filters.assignee
+    );
+    const resultsAreStale = tasksFilterKey !== currentFilterKey;
+    const awaitingResults = tasks.length === 0 && (refreshing || resultsAreStale);
 
     const notifyError = useCallback((message) =>
     {
@@ -94,43 +109,50 @@ function App()
 
         async function loadTasks()
         {
-            setRefreshing(true);
-            try
-            {
-                await ensureGuestSession();
-                const data = await fetchTasks({
-                    search: debouncedSearch,
-                    priority: filters.priority,
-                    assignee: filters.assignee,
-                });
-                if (!cancelled)
-                {
-                    setTasks(data);
-                    hasLoadedTasksRef.current = true;
-                }
-            }
-            catch (err)
-            {
-                if (!cancelled)
-                {
-                    if (hasLoadedTasksRef.current)
-                    {
-                        notifyError(`Could not update the board: ${err.message}`);
-                    }
-                    else
-                    {
-                        setLoadError(err.message);
-                    }
-                }
-            }
-            finally
-            {
-                if (!cancelled)
-                {
-                    setRefreshing(false);
-                    setTasksReady(true);
-                }
-            }
+
+          const requestKey = buildFilterKey(
+              debouncedSearch,
+              filters.priority,
+              filters.assignee
+          );
+          setRefreshing(true);
+          try
+          {
+              await ensureGuestSession();
+              const data = await fetchTasks({
+                  search: debouncedSearch,
+                  priority: filters.priority,
+                  assignee: filters.assignee,
+              });
+              if (!cancelled)
+              {
+                  setTasks(data);
+                  hasLoadedTasksRef.current = true;
+              }
+          }
+          catch (err)
+          {
+              if (!cancelled)
+              {
+                  if (hasLoadedTasksRef.current)
+                  {
+                      notifyError(`Could not update the board: ${err.message}`);
+                  }
+                  else
+                  {
+                      setLoadError(err.message);
+                  }
+              }
+          }
+          finally
+          {
+              if (!cancelled)
+              {
+                  setRefreshing(false);
+                  setTasksReady(true);
+                  setTasksFilterKey(requestKey);
+              }
+          }
         }
 
         loadTasks();
@@ -294,12 +316,29 @@ function App()
         }
     };
 
+    const removeTask = async (taskId) =>
+    {
+        try
+        {
+            await deleteTask(taskId);
+            setTasks((prev) => prev.filter((t) => t.id !== taskId));
+        }
+        catch (err)
+        {
+            notifyError(`Could not delete task: ${err.message}`);
+        }
+    };
+
     let boardArea;
     if (loadError)
     {
         boardArea = <LoadError message={loadError} onRetry={retryLoad} />;
     }
     else if (loading)
+    {
+        boardArea = <BoardSkeleton />;
+    }
+    else if (loading || awaitingResults)
     {
         boardArea = <BoardSkeleton />;
     }
@@ -317,6 +356,7 @@ function App()
                     members={members}
                     onMoveTask={moveTask}
                     onChangeAssignees={changeAssignees}
+                    onDeleteTask={removeTask}
                 />
                 {!hasActiveFilters && tasks.length === 0 && (
                     <EmptyBoardMessage />
@@ -326,50 +366,50 @@ function App()
     }
 
     return (
-        <div className="flex min-h-dvh flex-col md:h-dvh">
-            <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-accent px-6 py-3 text-surface">
-                <h1 className="text-lg font-semibold tracking-tight">
-                    Task Board
-                </h1>
-                <FilterBar
-                    filters={filters}
-                    members={members}
-                    hasActiveFilters={hasActiveFilters}
-                    refreshing={refreshing}
-                    matchCount={tasks.length}
-                    onChange={updateFilters}
-                    onClear={clearFilters}
-                />
-            </header>
+      <div className="flex min-h-dvh flex-col md:h-dvh">
+          <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-accent px-6 py-3 text-surface">
+              <h1 className="text-lg font-semibold tracking-tight">
+                  Task Board
+              </h1>
+              <FilterBar
+                  filters={filters}
+                  members={members}
+                  hasActiveFilters={hasActiveFilters}
+                  refreshing={refreshing}
+                  matchCount={tasks.length}
+                  onChange={updateFilters}
+                  onClear={clearFilters}
+              />
+          </header>
 
-            <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
-                <aside className="shrink-0 space-y-8 border-line bg-surface p-5 max-md:border-b md:w-80 md:overflow-y-auto md:border-r">
-                    <TeamPanel
-                        members={members}
-                        onAddMember={addMember}
-                        onRemoveMember={removeMember}
-                    />
-                    <section>
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                            New task
-                        </h2>
-                        <NewTaskForm members={members} onAddTask={addTask} />
-                    </section>
-                </aside>
+          <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
+              <aside className="shrink-0 space-y-8 border-line bg-surface p-5 max-md:border-b md:w-80 md:overflow-y-auto md:border-r">
+                  <TeamPanel
+                      members={members}
+                      onAddMember={addMember}
+                      onRemoveMember={removeMember}
+                  />
+                  <section>
+                      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                          New task
+                      </h2>
+                      <NewTaskForm members={members} onAddTask={addTask} />
+                  </section>
+              </aside>
 
-                <main className="relative min-w-0 flex-1 p-6 md:overflow-auto">
-                    {boardArea}
-                </main>
-            </div>
+              <main className="relative min-w-0 flex-1 p-6 md:overflow-auto">
+                  {boardArea}
+              </main>
+          </div>
 
-            {toast && (
-                <Toast
-                    key={toast.id}
-                    message={toast.message}
-                    onDismiss={dismissToast}
-                />
-            )}
-        </div>
+          {toast && (
+              <Toast
+                  key={toast.id}
+                  message={toast.message}
+                  onDismiss={dismissToast}
+              />
+          )}
+      </div>
     );
 }
 

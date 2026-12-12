@@ -20,7 +20,7 @@ function detectCollision(args)
     return pointerHits.length > 0 ? pointerHits : rectIntersection(args);
 }
 
-function Board({ tasks, members, onMoveTask, onChangeAssignees })
+function Board({ tasks, members, onMoveTask, onChangeAssignees, onDeleteTask })
 {
     const [activeTask, setActiveTask] = useState(null);
 
@@ -69,6 +69,7 @@ function Board({ tasks, members, onMoveTask, onChangeAssignees })
                         tasks={tasks.filter((task) => task.status === column.id)}
                         members={members}
                         onChangeAssignees={onChangeAssignees}
+                        onDeleteTask={onDeleteTask}
                     />
                 ))}
             </div>

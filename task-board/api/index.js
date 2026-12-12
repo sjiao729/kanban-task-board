@@ -3,6 +3,7 @@ import {
     createTask,
     updateTask,
     setTaskAssignees,
+    deleteTask,
 } from '../lib/tasksRoutes.js';
 import {
     listMembers,
@@ -18,6 +19,11 @@ const ROUTES = [
         method: 'PATCH',
         pattern: /^\/api\/tasks\/([^/]+)\/?$/,
         handler: updateTask,
+    },
+    {
+        method: 'DELETE',
+        pattern: /^\/api\/tasks\/([^/]+)\/?$/,
+        handler: deleteTask,
     },
     {
         method: 'PUT',

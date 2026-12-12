@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import DraggableTaskCard from './DraggableTaskCard';
 
-function Column({ column, tasks, members, onChangeAssignees })
+function Column({ column, tasks, members, onChangeAssignees, onDeleteTask })
 {
     const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
@@ -32,6 +32,7 @@ function Column({ column, tasks, members, onChangeAssignees })
                         task={task}
                         members={members}
                         onChangeAssignees={onChangeAssignees}
+                        onDelete={onDeleteTask}
                     />
                 ))}
             </div>
