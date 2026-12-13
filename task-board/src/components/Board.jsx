@@ -11,8 +11,12 @@ import {
     useSensors,
 } from '@dnd-kit/core';
 import { COLUMNS } from '../constants';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import Column from './Column';
+import ColumnTabs from './ColumnTabs';
 import TaskCard from './TaskCard';
+
+const TAB_PREFIX = 'tab:';
 
 function detectCollision(args)
 {
@@ -20,9 +24,17 @@ function detectCollision(args)
     return pointerHits.length > 0 ? pointerHits : rectIntersection(args);
 }
 
-function Board({ tasks, members, onMoveTask, onChangeAssignees, onDeleteTask })
+function Board({
+    tasks,
+    members,
+    onMoveTask,
+    onChangeAssignees,
+    onDeleteTask,
+})
 {
+    const isDesktop = useMediaQuery('(min-width: 768px)');
     const [activeTask, setActiveTask] = useState(null);
+    const [activeColumnId, setActiveColumnId] = useState(COLUMNS[0].id);
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -44,7 +56,11 @@ function Board({ tasks, members, onMoveTask, onChangeAssignees, onDeleteTask })
         const { active, over } = event;
         if (over)
         {
-            onMoveTask(active.id, over.id);
+            const overId = String(over.id);
+            const targetId = overId.startsWith(TAB_PREFIX)
+                ? overId.slice(TAB_PREFIX.length)
+                : overId;
+            onMoveTask(active.id, targetId);
         }
     };
 
@@ -52,6 +68,10 @@ function Board({ tasks, members, onMoveTask, onChangeAssignees, onDeleteTask })
     {
         setActiveTask(null);
     };
+
+    const visibleColumns = isDesktop
+        ? COLUMNS
+        : COLUMNS.filter((column) => column.id === activeColumnId);
 
     return (
         <DndContext
@@ -61,8 +81,26 @@ function Board({ tasks, members, onMoveTask, onChangeAssignees, onDeleteTask })
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
         >
-            <div className="flex min-h-full gap-4 overflow-x-auto">
-                {COLUMNS.map((column) => (
+            {!isDesktop && (
+                <>
+                    <ColumnTabs
+                        columns={COLUMNS}
+                        tasks={tasks}
+                        activeColumnId={activeColumnId}
+                        isDragging={activeTask !== null}
+                        tabPrefix={TAB_PREFIX}
+                        onSelect={setActiveColumnId}
+                    />
+                    {tasks.length > 0 && (
+                        <p className="mb-3 text-xs text-ink-muted">
+                            Press and hold a card, then drag it onto a tab to
+                            move it.
+                        </p>
+                    )}
+                </>
+            )}
+            <div className="flex min-h-full gap-4 md:overflow-x-auto">
+                {visibleColumns.map((column) => (
                     <Column
                         key={column.id}
                         column={column}

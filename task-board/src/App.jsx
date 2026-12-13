@@ -17,6 +17,7 @@ import {
     deleteTask,
 } from './tasksApi';
 import { fetchMembers, createMember, deleteMember } from './membersApi';
+import { useMediaQuery } from './hooks/useMediaQuery';
 
 const EMPTY_FILTERS = { search: '', priority: '', assignee: '' };
 
@@ -38,6 +39,17 @@ function App()
     const [loadError, setLoadError] = useState(null);
     const [toast, setToast] = useState(null);
     const hasLoadedTasksRef = useRef(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const menuButtonRef = useRef(null);
+    const closeButtonRef = useRef(null);
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const drawerShown = drawerOpen && !isDesktop;
+
+    const closeDrawer = useCallback(() =>
+    {
+        setDrawerOpen(false);
+        menuButtonRef.current?.focus();
+    }, []);
     const [tasksFilterKey, setTasksFilterKey] = useState(null);
 
     const debouncedSearch = useDebouncedValue(filters.search, 300);
@@ -168,6 +180,30 @@ function App()
         notifyError,
     ]);
 
+    useEffect(() =>
+    {
+        if (!drawerShown)
+        {
+            return undefined;
+        }
+
+        closeButtonRef.current?.focus();
+
+        const handleKeyDown = (e) =>
+        {
+            if (e.key === 'Escape')
+            {
+                closeDrawer();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () =>
+        {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [drawerShown, closeDrawer]);
+
     const updateFilters = (changes) =>
     {
         setFilters((prev) => ({ ...prev, ...changes }));
@@ -205,6 +241,12 @@ function App()
             {
                 setTasks((prev) => [...prev, created]);
             }
+
+            if (drawerShown)
+            {
+                closeDrawer();
+            }
+
             return true;
         }
         catch (err)
@@ -367,49 +409,113 @@ function App()
 
     return (
       <div className="flex min-h-dvh flex-col md:h-dvh">
-          <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-accent px-6 py-3 text-surface">
+        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-accent px-4 py-3 text-surface md:px-6">
+          <div className="flex items-center gap-3">
+              <button
+                  ref={menuButtonRef}
+                  type="button"
+                  aria-label="Open menu"
+                  aria-expanded={drawerShown}
+                  aria-controls="sidebar"
+                  onClick={() => setDrawerOpen(true)}
+                  className="flex size-9 shrink-0 items-center justify-center border-accent-tint/50 bg-transparent p-0 text-surface hover:bg-accent-hover md:hidden"
+              >
+                  <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="size-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                  >
+                      <path d="M3 5h14M3 10h14M3 15h14" />
+                  </svg>
+              </button>
               <h1 className="text-lg font-semibold tracking-tight">
                   Task Board
               </h1>
-              <FilterBar
-                  filters={filters}
-                  members={members}
-                  hasActiveFilters={hasActiveFilters}
-                  refreshing={refreshing}
-                  matchCount={tasks.length}
-                  onChange={updateFilters}
-                  onClear={clearFilters}
-              />
-          </header>
-
-          <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
-              <aside className="shrink-0 space-y-8 border-line bg-surface p-5 max-md:border-b md:w-80 md:overflow-y-auto md:border-r">
-                  <TeamPanel
-                      members={members}
-                      onAddMember={addMember}
-                      onRemoveMember={removeMember}
-                  />
-                  <section>
-                      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                          New task
-                      </h2>
-                      <NewTaskForm members={members} onAddTask={addTask} />
-                  </section>
-              </aside>
-
-              <main className="relative min-w-0 flex-1 p-6 md:overflow-auto">
-                  {boardArea}
-              </main>
           </div>
+          <FilterBar
+              filters={filters}
+              members={members}
+              hasActiveFilters={hasActiveFilters}
+              refreshing={refreshing}
+              matchCount={tasks.length}
+              onChange={updateFilters}
+              onClear={clearFilters}
+          />
+      </header>
 
-          {toast && (
-              <Toast
-                  key={toast.id}
-                  message={toast.message}
-                  onDismiss={dismissToast}
-              />
-          )}
+      <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
+        {drawerShown && (
+            <div
+                aria-hidden="true"
+                onClick={closeDrawer}
+                className="fixed inset-0 z-30 bg-ink/40"
+            />
+        )}
+      <aside
+          id="sidebar"
+          aria-label="Team and new task"
+          role={drawerShown ? 'dialog' : undefined}
+          aria-modal={drawerShown ? 'true' : undefined}
+          className={`fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw] shrink-0 space-y-8 overflow-y-auto border-r border-line bg-surface p-5 shadow-lift transition-[transform,visibility] duration-200 motion-reduce:transition-none md:visible md:static md:z-auto md:max-w-none md:translate-x-0 md:shadow-none md:transition-none ${
+              drawerShown
+                  ? 'visible translate-x-0'
+                  : 'invisible -translate-x-full'
+          }`}
+      >
+          <div className="-mt-1 flex items-center justify-between md:hidden">
+              <span className="text-sm font-semibold text-ink">
+                  Menu
+              </span>
+              <button
+                  ref={closeButtonRef}
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={closeDrawer}
+                  className="flex size-7 items-center justify-center border-transparent bg-transparent p-0 text-ink-muted hover:bg-column hover:text-ink"
+              >
+                  <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                  >
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                  </svg>
+              </button>
+          </div>
+          <TeamPanel
+              members={members}
+              onAddMember={addMember}
+              onRemoveMember={removeMember}
+          />
+          <section>
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  New task
+              </h2>
+              <NewTaskForm members={members} onAddTask={addTask} />
+          </section>
+      </aside>
+
+      <main className="relative min-w-0 flex-1 p-4 md:overflow-auto md:p-6">
+          {boardArea}
+      </main>
       </div>
+
+      {toast && (
+          <Toast
+              key={toast.id}
+              message={toast.message}
+              onDismiss={dismissToast}
+          />
+      )}
+    </div>
     );
 }
 

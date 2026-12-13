@@ -27,7 +27,9 @@ function BoardSkeleton()
             {COLUMNS.map((column, index) => (
                 <section
                     key={column.id}
-                    className="flex min-w-60 flex-1 flex-col rounded-xl bg-column p-3"
+                    className={`min-w-60 flex-1 flex-col rounded-xl bg-column p-3 ${
+                        index === 0 ? 'flex' : 'hidden md:flex'
+                    }`}
                 >
                     <h2 className="mb-3 px-1 text-sm font-semibold text-ink">
                         {column.title}

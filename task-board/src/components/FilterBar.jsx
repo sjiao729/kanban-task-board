@@ -25,7 +25,7 @@ function FilterBar({
     }
 
     return (
-        <div role="search" className="flex flex-wrap items-center gap-3">
+        <div role="search" className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             <input
                 type="search"
                 aria-label="Search tasks"
@@ -33,13 +33,13 @@ function FilterBar({
                 onChange={(e) => onChange({ search: e.target.value })}
                 placeholder="Search by title"
                 maxLength={100}
-                className={`${CONTROL_CLASSES} w-56 placeholder:text-ink-muted`}
+                className={`${CONTROL_CLASSES} w-56 placeholder:text-ink-muted sm:w-56`}
             />
             <select
                 aria-label="Filter by priority"
                 value={filters.priority}
                 onChange={(e) => onChange({ priority: e.target.value })}
-                className={CONTROL_CLASSES}
+                className={`${CONTROL_CLASSES} min-w-0 flex-1 sm:flex-none`}
             >
                 <option value="">All priorities</option>
                 {PRIORITIES.map((p) => (
@@ -52,7 +52,7 @@ function FilterBar({
                 aria-label="Filter by assignee"
                 value={filters.assignee}
                 onChange={(e) => onChange({ assignee: e.target.value })}
-                className={CONTROL_CLASSES}
+                className={`${CONTROL_CLASSES} min-w-0 flex-1 sm:flex-none`}
             >
                 <option value="">Any assignee</option>
                 <option value="unassigned">Unassigned</option>
